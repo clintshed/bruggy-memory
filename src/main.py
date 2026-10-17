@@ -63,11 +63,16 @@ def build_client(source: dict, settings=None):
     return MediaWikiClient(
         source["base_url"],
         user_agent=source.get("user_agent"),
+        # Per-source API path. MediaWiki/Fandom sites differ: warcraft.wiki.gg
+        # serves the action API at "/api.php" while the default "/w/api.php" is a
+        # 404 there. Sources without an explicit api_path keep the default.
+        api_path=source.get("api_path", "/w/api.php"),
         backoff=BackoffConfig(
             max_retries=source.get("cf_backoff_retries", 4),
             base=source.get("cf_backoff_base", 2.0),
             max=source.get("cf_backoff_max", 60.0),
         ),
+        throttle=source.get("cf_throttle", 0.0),
     )
 
 
@@ -80,13 +85,14 @@ def build_ingest(settings, backend):
 def build_scheduler(settings, sources, source, ingest_service=None, catch_up_default=False):
     from scheduler import MemoryScheduler
 
-    category = None
-    if source and source.get("categories"):
-        category = source["categories"][0]
+    # Pull every listed category in order (design §4.4); categories[0] is the WoW
+    # content priority (Category:Instances). The scheduler aggregates the per-
+    # category results into a single summary.
+    categories = (source.get("categories") if source else None) or None
     return MemoryScheduler(
         settings=settings,
         client_factory=lambda s: build_client(source, s),
-        category=category,
+        categories=categories,
         target_user_id=settings.zep_baseline_user_id,
         data_dir=settings.staging_dir,
         export_dir=settings.staging_dir,

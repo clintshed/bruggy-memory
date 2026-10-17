@@ -114,6 +114,16 @@ def _has_challenge(body: str) -> bool:
     return any(marker in low for marker in _CHALLENGE_MARKERS)
 
 
+def _looks_like_json_error(body: str) -> bool:
+    """True if ``body`` is a MediaWiki JSON error (vs. an HTML soft-block).
+
+    A genuine MediaWiki error (unknown category, bad title) is JSON starting
+    with ``{``/``[``. A Cloudflare / anti-bot soft-block is HTML or empty.
+    """
+    s = body.lstrip()
+    return s.startswith(("{", "["))
+
+
 class MediaWikiClient:
     """Async MediaWiki Action API client with browser UA + Cloudflare backoff."""
 
@@ -127,6 +137,7 @@ class MediaWikiClient:
         sleep: Optional[Callable] = None,
         timeout: float = 30.0,
         api_path: str = "/w/api.php",
+        throttle: float = 0.0,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.user_agent = user_agent or BROWSER_UA
@@ -136,6 +147,10 @@ class MediaWikiClient:
         self.sleep = sleep or asyncio.sleep
         self.timeout = timeout
         self.api_path = api_path
+        # Minimum seconds between requests. warcraft.wiki.gg sits behind
+        # Cloudflare and 429s under bursty traffic; a small throttle keeps the
+        # pull under its rate limit so list + page requests don't abort.
+        self.throttle = max(0.0, float(throttle))
 
     # ------------------------------------------------------------------ #
     # transport
@@ -155,7 +170,15 @@ class MediaWikiClient:
         return {"User-Agent": self.user_agent, "Accept": "application/json"}
 
     def _cf_trigger(self, status: int, body: str) -> bool:
-        return status in _CF_STATUS or _has_challenge(body)
+        # Status triggers: known Cloudflare / rate-limit codes, plus a non-JSON
+        # 404 (an HTML/empty anti-bot soft-block) so an intermittent rate-limit
+        # on a category *list* fetch retries instead of aborting the whole run.
+        # A JSON 404 is a genuine MediaWiki error and is left fatal.
+        if status in _CF_STATUS:
+            return True
+        if status == 404 and not _looks_like_json_error(body):
+            return True
+        return _has_challenge(body)
 
     async def _get(self, params: dict, *, max_retries: Optional[int] = None) -> dict:
         """GET the Action API with Cloudflare backoff; return parsed JSON."""
@@ -165,6 +188,8 @@ class MediaWikiClient:
         merged = dict(params)
         merged["format"] = "json"
         while True:
+            if self.throttle:
+                await self.sleep(self.throttle)
             status, body = await self.transport(
                 url, {**merged, "format": "json"}, self._headers
             )
@@ -204,11 +229,18 @@ class MediaWikiClient:
     async def get_page_titles(
         self, category: str, *, limit: int = 500
     ) -> List[str]:
-        """Return page titles in ``category`` (namespace 0), newest first."""
+        """Return page titles in ``category`` (namespace 0), newest first.
+
+        Category names in ``wikis.yaml`` may already carry a MediaWiki namespace
+        prefix ("Category:Instances", "Portal:Current events"). Only prepend
+        "Category:" to a bare name, so we never build a doubled
+        "Category:Category:..." selector (which matches no pages).
+        """
+        cmtitle = category if ":" in category else f"Category:{category}"
         params = {
             "action": "query",
             "list": "categorymembers",
-            "cmtitle": f"Category:{category}",
+            "cmtitle": cmtitle,
             "cmprop": "title",
             "cmnamespace": "0",
             "cmsort": "timestamp",
@@ -246,8 +278,12 @@ class MediaWikiClient:
             return None
         revid = None
         if page.get("revisions"):
-            revid = str(page["revisions"][0]["revid"])
-        # Some API shapes put the latest revid at the top level of the page.
+            # warcraft.wiki.gg (and some Fandom/Oasis sites) only return a
+            # "timestamp" in the revision object — no "revid"/"id". Fall back
+            # across the common keys so we never KeyError; an empty revid is
+            # acceptable and simply disables revid dedup on re-pulls.
+            rev = page["revisions"][0]
+            revid = str(rev.get("revid") or rev.get("id") or "")
         if not revid:
             revid = str(page.get("revid") or "")
         sections: List[dict] = []

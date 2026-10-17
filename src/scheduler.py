@@ -31,6 +31,10 @@ logger = logging.getLogger("pull.scheduler")
 DEFAULT_PULL_HOUR_UTC = 3  # 3 AM UTC daily pull
 
 
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
 def next_run(hour_utc: int, now_utc: Optional[datetime] = None) -> datetime:
     """Next UTC datetime at ``hour_utc`` (today if in the future, else tomorrow)."""
     now = now_utc or datetime.now(timezone.utc)
@@ -58,6 +62,7 @@ class MemoryScheduler:
         max_segments: Optional[int] = None,
         data_dir: str = "./data",
         export_dir: Optional[str] = None,
+        categories: Optional[List[str]] = None,
         pull_hour_utc: int = DEFAULT_PULL_HOUR_UTC,
         titles_limit: int = 500,
         chat_source: Optional[Callable] = None,
@@ -67,6 +72,15 @@ class MemoryScheduler:
         self.settings = settings
         self.client_factory = client_factory
         self.category = category
+        # Pull scope: prefer an explicit list of categories (design §4.4 — "the
+        # job pulls every page in every listed category"); fall back to a single
+        # category for backward compatibility.
+        if categories is not None:
+            self.categories = list(categories)
+        elif category is not None:
+            self.categories = [category]
+        else:
+            self.categories = []
         self.target_user_id = target_user_id
         self.max_segments = max_segments
         self.data_dir = data_dir
@@ -88,7 +102,7 @@ class MemoryScheduler:
     def _new_watermark(self) -> Watermark:
         return Watermark.load(self.watermark_path)
 
-    def build_pull_job(self, client) -> PullJob:
+    def build_pull_job(self, client, category: Optional[str] = None) -> PullJob:
         """Build a PullJob wired to this scheduler's ingest service + watermark."""
         return PullJob(
             client,
@@ -96,7 +110,7 @@ class MemoryScheduler:
             watermark=self._new_watermark(),
             export_dir=self.export_dir,
             ingest=self.ingest_service,
-            category=self.category,
+            category=category or self.category,
             target_user_id=self.target_user_id,
             max_segments=self.max_segments,
             titles_limit=self.titles_limit,
@@ -106,27 +120,57 @@ class MemoryScheduler:
     # pull operations
     # ------------------------------------------------------------------ #
     async def daily_pull(self, *, titles: Optional[List[str]] = None) -> PullResult:
-        """Incremental daily pull (skips pages already ingested by revid)."""
+        """Incremental daily pull (skips pages already ingested by revid).
+
+        Pulls every category in ``self.categories`` in order; the first category
+        is the WoW content priority (Category:Instances). Each category yields its
+        own PullResult / export artifact keyed by its own category, and the counts
+        are aggregated into the returned summary.
+        """
+        return await self._run_pull(titles=titles, catch_up=False)
+
+    async def catch_up(self, *, titles: Optional[List[str]] = None) -> PullResult:
+        """Full ingest ignoring the watermark (initial load)."""
+        return await self._run_pull(titles=titles, catch_up=True)
+
+    async def _run_pull(self, *, titles: Optional[List[str]] = None, catch_up: bool) -> PullResult:
         client = self.client_factory(self.settings)
-        job = self.build_pull_job(client)
+        results: List[PullResult] = []
+        started_at = _now_iso()
         try:
-            return await job.run(titles=titles, category=self.category, catch_up=False)
+            for category in self.categories:
+                job = self.build_pull_job(client, category=category)
+                results.append(await job.run(titles=titles, category=category, catch_up=catch_up))
         finally:
             # close an httpx-backed client if it has such a method
             close = getattr(client, "close", None)
             if callable(close):
                 await close()
+        return self._aggregate(results, started_at, _now_iso())
 
-    async def catch_up(self, *, titles: Optional[List[str]] = None) -> PullResult:
-        """Full ingest ignoring the watermark (initial load)."""
-        client = self.client_factory(self.settings)
-        job = self.build_pull_job(client)
-        try:
-            return await job.run(titles=titles, category=self.category, catch_up=True)
-        finally:
-            close = getattr(client, "close", None)
-            if callable(close):
-                await close()
+    def _aggregate(
+        self, results: List[PullResult], started_at: str, ended_at: str
+    ) -> PullResult:
+        if not results:
+            return PullResult(
+                pull_id=f"wiki-{int(time.time())}",
+                source="wiki",
+                category="",
+                started_at=started_at,
+                ended_at=ended_at,
+            )
+        categories = [r.category for r in results if r.category] or ["wiki"]
+        pages: List = []
+        for r in results:
+            pages.extend(r.pages)
+        return PullResult(
+            pull_id=build_pull_id(", ".join(categories)),
+            source=results[0].source,
+            category=", ".join(categories),
+            started_at=started_at,
+            ended_at=ended_at,
+            pages=pages,
+        )
 
     async def ingest_chat_now(self) -> Optional[dict]:
         """Ingest one chat batch from ``chat_source`` via the ingest service."""

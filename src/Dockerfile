@@ -26,17 +26,13 @@ ENV LOG_DIR=/app/logs
 
 EXPOSE 8000
 
-# Health check hits the API /health endpoint.
+# Health check hits the API /health endpoint. Kept to a single logical line:
+# python -c strips backslash-newlines, and a `try:` cannot follow a `;` inside
+# one -c expression, so we use a bare conditional expression. Any failure
+# (connection refused mid-startup, bad JSON, status != ok) raises or yields 1,
+# which Docker treats as unhealthy.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD python - <<'PY' || exit 1
-import sys, urllib.request, json
-try:
-    with urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=4) as r:
-        body = json.load(r)
-    sys.exit(0 if body.get("status") == "ok" else 1)
-except Exception:
-    sys.exit(1)
-PY
+  CMD python -c "import urllib.request,json,sys; sys.exit(0 if json.load(urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=4)).get('status')=='ok' else 1)"
 
 # Default command serves the API + scheduler. Override in compose with a
 # subcommand (pull, catch-up, health) or args if needed.
