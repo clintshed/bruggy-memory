@@ -24,6 +24,12 @@ LOG_DIR              structured log directory      (default ./logs)
 LOG_ROTATION         rotation size (e.g. 20MB)     (default 20MB)
 LOG_RETENTION        retention count               (default 14)
 LOG_FORMAT           json|console                  (default json)
+WOW_DB_PATH          WoW structured store path     (default ./data/wow.db)
+BNET_CLIENT_ID       Blizzard API client id        (optional, see docs/wow-data-layer.md)
+BNET_CLIENT_SECRET   Blizzard API client secret    (optional, env only)
+BNET_REGION          Blizzard region               (default us)
+BNET_LOCALE          Blizzard locale               (default en_US)
+BNET_NAMESPACE       Blizzard data namespace       (default dynamic-<region>)
 """
 from __future__ import annotations
 
@@ -84,6 +90,18 @@ class Settings:
     # --- Paths / lifecycle ---
     staging_dir: str = "./staging"
 
+    # --- WoW structured data layer (t_347f8adb) ---
+    # SQLite store for items/quests/NPCs/achievements/professions/talents/
+    # realms. Populated by `python -m wowdata.sync` (docs/wow-data-layer.md).
+    wow_db_path: str = "./data/wow.db"
+    # Blizzard Game Data API credentials (optional; the seed fixture corpus
+    # works without them). Deployment-only via env, never in config.sample.
+    bnet_client_id: Optional[str] = None
+    bnet_client_secret: Optional[str] = None
+    bnet_region: str = "us"  # us | eu | kr | tw
+    bnet_locale: str = "en_US"
+    bnet_namespace: Optional[str] = None  # e.g. dynamic-us; derived from region if unset
+
     @classmethod
     def _from_env(cls, values: dict[str, Any]) -> dict[str, Any]:
         mapping = {f.name: f for f in fields(cls)}
@@ -109,6 +127,12 @@ class Settings:
             "MAX_CHAT_CHUNK_CHARS": "max_chat_chunk_chars",
             "CHAT_SEGMENT_MIN_CHARS": "chat_segment_min_chars",
             "DEFAULT_N_RESULTS": "default_n_results",
+            "WOW_DB_PATH": "wow_db_path",
+            "BNET_CLIENT_ID": "bnet_client_id",
+            "BNET_CLIENT_SECRET": "bnet_client_secret",
+            "BNET_REGION": "bnet_region",
+            "BNET_LOCALE": "bnet_locale",
+            "BNET_NAMESPACE": "bnet_namespace",
         }
         for env_name, attr in env_map.items():
             raw = os.environ.get(env_name)
@@ -117,13 +141,22 @@ class Settings:
             target = mapping.get(attr)
             if target is None:
                 continue
-            ftype = target.type
-            if isinstance(ftype, type) and issubclass(ftype, int):
+            # NOTE: this module uses `from __future__ import annotations`, so
+            # dataclass field types arrive as *strings* ("str",
+            # "Optional[str]", "int"). The old identity checks (`ftype is str`)
+            # never matched and silently dropped every string/int env override;
+            # compare on the normalized type name instead.
+            t = target.type
+            tname = t if isinstance(t, str) else getattr(t, "__name__", str(t))
+            base = tname[len("Optional["):-1] if tname.startswith("Optional[") else tname
+            if base == "int":
                 overrides[attr] = _to_int(raw)
-            elif ftype is Optional[str] or ftype is str:
-                overrides[attr] = raw
-            elif ftype is tuple:
+            elif base == "bool":
+                overrides[attr] = _to_bool(raw)
+            elif base == "tuple":
                 overrides[attr] = tuple(raw.split(","))
+            else:
+                overrides[attr] = raw
         return overrides
 
     @classmethod

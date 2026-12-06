@@ -139,6 +139,21 @@ Query params: `query`, `n_results`, `include_wiki`, `scope`.
 
 Counts of users, sessions, episodes, chat + wiki segments.
 
+### WoW structured data layer (`/wow/*`)
+
+Normalized game-entity queries (items, quests, NPCs, achievements,
+professions, talents, realms) backed by the SQLite store in `src/wowdata/`.
+Populate with `python -m wowdata.sync` first; see
+[docs/wow-data-layer.md](wow-data-layer.md) for the operating guide.
+
+| Route | Purpose |
+|---|---|
+| `GET /wow/lookup?name=&kind=` | best-match name lookup (exact → alias → prefix → fuzzy), relations included; 404 when nothing matches |
+| `GET /wow/search?q=&kind=&limit=` | substring search across names, aliases and summaries |
+| `GET /wow/entity/{kind}/{external_id}` | get-by-id, with relations |
+| `GET /wow/entity/{kind}/{external_id}/relations` | cross-entity relations in both directions (e.g. item → source quest / creature) |
+| `GET /wow/stats` | row counts per kind |
+
 ## Provenance schema
 
 Every wiki result carries `revid` and `title`; every chat result carries

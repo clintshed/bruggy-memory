@@ -1,0 +1,289 @@
+{
+  "description": "Seed fixture corpus for the WoW structured data layer (t_347f8adb). Lets tests and offline runs exercise sync + query without touching a live API. IDs marked verified_* were checked against wowhead.com on 2026-12-06; all other external_ids are fixture-local illustrative values (prefixed 'fixture-') and must not be treated as real Blizzard ids.",
+  "generated_at": "2026-12-06T00:00:00Z",
+  "entities": [
+    {
+      "kind": "item",
+      "external_id": "19019",
+      "name": "Thunderfury, Blessed Blade of the Windseeker",
+      "aliases": ["Thunderfury", "TF"],
+      "summary": "Legendary one-handed sword, an iconic Classic-era raid reward. Acquired via the Rise, Thunderfury! quest chain after defeating Prince Thunderaan.",
+      "url": "https://www.wowhead.com/item=19019/thunderfury-blessed-blade-of-the-windseeker",
+      "payload": {"verified_id_source": "wowhead.com/item=19019", "item_level": 80, "slot": "Held In Off-hand", "quality": "legendary"},
+      "relations": [
+        {"rel_type": "reward_of", "dst_kind": "quest", "dst_external_id": "7787", "note": "quest reward for Rise, Thunderfury!"}
+      ]
+    },
+    {
+      "kind": "item",
+      "external_id": "19364",
+      "name": "Ashkandi, Greatsword of the Brotherhood",
+      "aliases": ["Ashkandi"],
+      "summary": "Epic two-handed sword looted from Nefarian, the final boss of Blackwing Lair.",
+      "url": "https://www.wowhead.com/item=19364/ashkandi-greatsword-of-the-brotherhood",
+      "payload": {"verified_id_source": "wowhead.com/item=19364", "item_level": 81, "slot": "Two-Hand", "quality": "epic"},
+      "relations": [
+        {"rel_type": "dropped_by", "dst_kind": "npc", "dst_external_id": "11583", "note": "Nefarian, Blackwing Lair"}
+      ]
+    },
+    {
+      "kind": "item",
+      "external_id": "fixture-shadowmourne",
+      "name": "Shadowmourne",
+      "aliases": ["Shadowmourn"],
+      "summary": "Legendary two-handed axe from Icecrown Citadel, forged through a long quest chain during WotLK.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "quality": "legendary"},
+      "relations": []
+    },
+    {
+      "kind": "item",
+      "external_id": "fixture-valanyr",
+      "name": "Val'anyr, Hammer of Ancient Kings",
+      "aliases": ["Val'anyr"],
+      "summary": "Legendary one-handed mace from Ulduar, the first legendary with a unique forging quest in WotLK.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "quality": "legendary"},
+      "relations": []
+    },
+    {
+      "kind": "item",
+      "external_id": "fixture-warglaive",
+      "name": "Warglaive of Azzinoth",
+      "aliases": ["Warglaive", "T2.5 warglaive"],
+      "summary": "Tier 2.5 legendary-equivalent one-handed warglaives dropped by Illidan Stormrage in The Black Temple.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "quality": "epic"},
+      "relations": [
+        {"rel_type": "dropped_by", "dst_kind": "npc", "dst_external_id": "fixture-illidan"}
+      ]
+    },
+    {
+      "kind": "item",
+      "external_id": "fixture-linen-cloth",
+      "name": "Linen Cloth",
+      "aliases": ["Linen"],
+      "summary": "Basic trade-skill crafting material dropped by humanoids; the first cloth of the Tailoring profession.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "quality": "common"},
+      "relations": []
+    },
+    {
+      "kind": "quest",
+      "external_id": "7787",
+      "name": "Rise, Thunderfury!",
+      "aliases": [],
+      "summary": "Level 60 quest: present the Dormant Wind Kissed Blade to Highlord Demitrian. Rewards Thunderfury, Blessed Blade of the Windseeker.",
+      "url": "https://www.wowhead.com/classic/quest=7787/rise-thunderfury",
+      "payload": {"verified_id_source": "wowhead.com/classic/quest=7787", "level": 60},
+      "relations": [
+        {"rel_type": "reward", "dst_kind": "item", "dst_external_id": "19019"},
+        {"rel_type": "ended_by", "dst_kind": "npc", "dst_external_id": "fixture-highlord-demitrian", "note": "turn-in NPC"}
+      ]
+    },
+    {
+      "kind": "quest",
+      "external_id": "fixture-examine-vessel",
+      "name": "Examine the Vessel",
+      "aliases": [],
+      "summary": "Opening quest of the Thunderfury chain (Classic), part of the quest line beginning with the Bindings of the Windseeker.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "chain": "Thunderfury"},
+      "relations": [
+        {"rel_type": "chain_next", "dst_kind": "quest", "dst_external_id": "fixture-thunderaan-quest"}
+      ]
+    },
+    {
+      "kind": "quest",
+      "external_id": "fixture-thunderaan-quest",
+      "name": "Thunderaan the Windseeker",
+      "aliases": [],
+      "summary": "Mid-chain Thunderfury quest: face Prince Thunderaan in the Summoner's Tomb.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "chain": "Thunderfury"},
+      "relations": [
+        {"rel_type": "chain_next", "dst_kind": "quest", "dst_external_id": "7787"}
+      ]
+    },
+    {
+      "kind": "npc",
+      "external_id": "11583",
+      "name": "Nefarian",
+      "aliases": ["Lord Victor Nefarius"],
+      "summary": "Eighth and final boss of Blackwing Lair, the sonic-dragon experiment of the Blackrock clan.",
+      "url": "https://www.wowhead.com/npc=11583/nefarian",
+      "payload": {"verified_id_source": "wowhead.com/npc=11583", "raid": "Blackwing Lair"},
+      "relations": [
+        {"rel_type": "lives_in", "dst_kind": "instance", "dst_external_id": "fixture-instance-bwl"}
+      ]
+    },
+    {
+      "kind": "npc",
+      "external_id": "fixture-ragnaros",
+      "name": "Ragnaros",
+      "aliases": ["Rag", "The Firelord"],
+      "summary": "Firelord and final boss of the Molten Core, one of the earliest raid bosses in WoW.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "raid": "Molten Core"},
+      "relations": [
+        {"rel_type": "lives_in", "dst_kind": "instance", "dst_external_id": "fixture-instance-molten-core"}
+      ]
+    },
+    {
+      "kind": "npc",
+      "external_id": "fixture-illidan",
+      "name": "Illidan Stormrage",
+      "aliases": ["Illidan", "Lord Illidan"],
+      "summary": "Illidan Stormrage, the Demon Hunter; final boss of The Black Temple.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "raid": "Black Temple"},
+      "relations": []
+    },
+    {
+      "kind": "npc",
+      "external_id": "fixture-thunderaan",
+      "name": "Thunderaan the Windseeker",
+      "aliases": ["Prince Thunderaan", "Thunderaan"],
+      "summary": "Prince of Air, elemental lord bound into the realm of air; the Thunderfury quest chain revolves around his defeat.",
+      "url": "",
+      "payload": {"fixture_local_id": true},
+      "relations": []
+    },
+    {
+      "kind": "npc",
+      "external_id": "fixture-highlord-demitrian",
+      "name": "Highlord Demitrian",
+      "aliases": ["Demitrian"],
+      "summary": "Bronzebeard dragonhunter who turns in the Dormant Wind Kissed Blade to forge Thunderfury.",
+      "url": "",
+      "payload": {"fixture_local_id": true},
+      "relations": [
+        {"rel_type": "ends_quest", "dst_kind": "quest", "dst_external_id": "7787"}
+      ]
+    },
+    {
+      "kind": "instance",
+      "external_id": "fixture-instance-bwl",
+      "name": "Blackwing Lair",
+      "aliases": ["BWL"],
+      "summary": "40-player raid in Blackrock Mountain; home of Nefarian and the classic Tier 2 epics.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "players": 40},
+      "relations": [
+        {"rel_type": "contains_boss", "dst_kind": "npc", "dst_external_id": "11583"}
+      ]
+    },
+    {
+      "kind": "instance",
+      "external_id": "fixture-instance-molten-core",
+      "name": "Molten Core",
+      "aliases": ["MC"],
+      "summary": "40-player raid beneath Blackrock Mountain; home of Ragnaros and the Tier 1 sets.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "players": 40},
+      "relations": [
+        {"rel_type": "contains_boss", "dst_kind": "npc", "dst_external_id": "fixture-ragnaros"}
+      ]
+    },
+    {
+      "kind": "achievement",
+      "external_id": "fixture-ach-ulduar-meta",
+      "name": "Glory of the Ulduar Raider",
+      "aliases": ["GOTU"],
+      "summary": "The Ulduar raiding meta-achievement; rewards the Reins of Ironbound Proto-Drake.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "category": "Feats of Strength"},
+      "relations": []
+    },
+    {
+      "kind": "achievement",
+      "external_id": "fixture-ach-ulduar",
+      "name": "Ulduar",
+      "aliases": [],
+      "summary": "Defeat the raid bosses of Ulduar on normal difficulty (25-player).",
+      "url": "",
+      "payload": {"fixture_local_id": true, "category": "Legacy"},
+      "relations": []
+    },
+    {
+      "kind": "profession",
+      "external_id": "fixture-prof-blacksmithing",
+      "name": "Blacksmithing",
+      "aliases": ["BS", "Blacksmith"],
+      "summary": "Primary profession: forge weapons, armor and special perk items from ores.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "type": "primary"},
+      "relations": []
+    },
+    {
+      "kind": "profession",
+      "external_id": "fixture-prof-engineering",
+      "name": "Engineering",
+      "aliases": ["Engi"],
+      "summary": "Secondary profession: gadgets, guns, trinkets and goblin-style inventions.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "type": "secondary"},
+      "relations": []
+    },
+    {
+      "kind": "profession",
+      "external_id": "fixture-prof-first-aid",
+      "name": "First Aid",
+      "aliases": ["Aid"],
+      "summary": "Historical secondary profession (removed in Cataclysm) for bandages and medical kits.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "type": "secondary", "removed": true},
+      "relations": []
+    },
+    {
+      "kind": "talent",
+      "external_id": "fixture-talent-frostbite",
+      "name": "Frostbite",
+      "aliases": [],
+      "summary": "Classic Frost mage talent: your Frost spells have a chance to freeze the target, immobilizing it for 5 sec.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "class": "Mage", "tree": "Frost"},
+      "relations": []
+    },
+    {
+      "kind": "talent",
+      "external_id": "fixture-talent-improved-frostbolt",
+      "name": "Improved Frostbolt",
+      "aliases": [],
+      "summary": "Classic Frost mage talent that reduces Frostbolt casting time and adds a crit chance bonus against frozen targets.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "class": "Mage", "tree": "Frost"},
+      "relations": []
+    },
+    {
+      "kind": "realm",
+      "external_id": "fixture-realm-area52",
+      "name": "Area 52",
+      "aliases": [],
+      "summary": "US PvE realm, one of the classic-era American servers.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "region": "us", "type": "PvE"},
+      "relations": []
+    },
+    {
+      "kind": "realm",
+      "external_id": "fixture-realm-illidan",
+      "name": "Illidan",
+      "aliases": [],
+      "summary": "US PvP realm named after the Illidan Stormrage.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "region": "us", "type": "PvP"},
+      "relations": []
+    },
+    {
+      "kind": "realm",
+      "external_id": "fixture-realm-venteco",
+      "name": "The Venture Co",
+      "aliases": ["Venture Co"],
+      "summary": "EU realm named after the Venture Company gnomes.",
+      "url": "",
+      "payload": {"fixture_local_id": true, "region": "eu", "type": "PvP"},
+      "relations": []
+    }
+  ]
+}

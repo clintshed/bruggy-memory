@@ -45,9 +45,9 @@ flowchart LR
 ├── README.md
 ├── docker-compose.yaml
 ├── src/
-│   ├── main.py            # CLI entrypoint (pull | catch-up | health | serve)
+│   ├── main.py            # CLI entrypoint (pull | catch-up | chat | health | wow-sync | serve)
 │   ├── scheduler.py       # APScheduler: daily pull + catch-up on boot
-│   ├── api_server.py      # FastAPI REST layer
+│   ├── api_server.py      # FastAPI REST layer (memory + /wow structured queries)
 │   ├── ingest.py          # ingest + merge (chat + wiki)
 │   ├── zep_client.py      # Zep v2 REST client + local embeddings
 │   ├── in_memory_backend.py
@@ -56,6 +56,12 @@ flowchart LR
 │   ├── utils.py
 │   ├── wikis.yaml         # selectable wiki pull sources
 │   ├── config.sample      # JSON runtime config (app side)
+│   ├── wowdata/           # WoW structured data layer (t_347f8adb)
+│   │   ├── store.py       # SQLite entity store (idempotent upserts)
+│   │   ├── query.py       # lookup / get-by-id / search / relations API
+│   │   ├── blizzard.py    # Blizzard Game Data API client (throttled, retrying)
+│   │   ├── sync.py        # sync CLI: python -m wowdata.sync
+│   │   └── fixtures/      # offline seed corpus for tests
 │   └── pull/              # MediaWiki ingestion package
 │       ├── wiki_client.py # UA + Cloudflare backoff + section extraction
 │       ├── chunker.py     # WikiChunk + chunk_page
@@ -109,12 +115,21 @@ python main.py catch-up         # incremental catch-up from watermark
 
 ```bash
 pip install -r requirements.txt
-pytest          # runs the pull package (~54), ingest (24), and e2e tests
+pytest          # pull package, ingest, e2e, and the wowdata layer
 ```
 
-Tests run entirely offline against a stub MediaWiki source and a stub Zep
-backend — no network or secrets required. The e2e test does a full
-**artifact-gen run** against the stub source.
+Tests run entirely offline against a stub MediaWiki source, a stub Zep
+backend, and a stub Blizzard transport — no network or secrets required. The
+e2e test does a full **artifact-gen run** against the stub source.
+
+## WoW structured data layer
+
+`src/wowdata/` holds a normalized SQLite store for game entities (items,
+quests, NPCs, achievements, professions, talents, realms) with an idempotent
+sync and a query API exposed at `/wow/*`. Run the offline sync with
+`python -m wowdata.sync --source seed`; the Blizzard source needs
+`BNET_CLIENT_ID` / `BNET_CLIENT_SECRET`. Full guide:
+**[docs/wow-data-layer.md](docs/wow-data-layer.md)**.
 
 ## Versioning
 

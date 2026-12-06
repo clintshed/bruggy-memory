@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import time
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -146,6 +146,7 @@ APP_VERSION = "0.1.0"
 def create_app(
     backend: Optional[ZepBackend] = None,
     settings: Optional[Settings] = None,
+    wow_query: Optional[Any] = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     backend = backend or RestZepBackend(settings)
@@ -156,6 +157,24 @@ def create_app(
     app.state.backend = backend
     app.state.service = service
     app.state.started_at = time.time()
+
+    # ---- WoW structured data layer (t_347f8adb) ----
+    # Injected in tests; otherwise lazily opened from settings.wow_db_path so
+    # booting the app never requires the sync to have run yet (queries just
+    # come back empty until `python -m wowdata.sync` populates the store).
+    _wow_box = {"query": wow_query}
+
+    def get_wow_query():
+        if _wow_box["query"] is None:
+            from wowdata.query import WowQuery
+            from wowdata.store import WowStore
+
+            store = WowStore(settings.wow_db_path)
+            _wow_box["query"] = WowQuery(store)
+            app.state.wow_store = store
+        return _wow_box["query"]
+
+    app.state.get_wow_query = get_wow_query
 
     # ---- health ----
     @app.get("/health", response_model=HealthRes)
@@ -306,6 +325,49 @@ def create_app(
     @app.get("/memory/stats", response_model=dict)
     async def memory_stats() -> dict:
         return await service.stats()
+
+    # ---- wow/* : structured game-data queries (t_347f8adb) ----
+    @app.get("/wow/lookup", response_model=dict)
+    async def wow_lookup(name: str, kind: Optional[str] = None) -> dict:
+        """Name -> entity, with exact/alias/prefix/fuzzy matching."""
+        wq = get_wow_query()
+        entity = wq.lookup(name, kind=kind, include_relations=True)
+        if entity is None:
+            raise HTTPException(status_code=404, detail=f"no WoW entity matching {name!r}")
+        return {"query": name, "kind_filter": kind, "entity": entity}
+
+    @app.get("/wow/search", response_model=dict)
+    async def wow_search(q: str, kind: Optional[str] = None, limit: int = 10) -> dict:
+        """Substring search across names, aliases and summaries."""
+        wq = get_wow_query()
+        results = wq.search(q, kind=kind, limit=limit)
+        return {"query": q, "kind_filter": kind, "count": len(results), "results": results}
+
+    @app.get("/wow/entity/{kind}/{external_id}", response_model=dict)
+    async def wow_entity(kind: str, external_id: str) -> dict:
+        """Exact get-by-id for one entity."""
+        wq = get_wow_query()
+        entity = wq.get_by_id(kind, external_id)
+        if entity is None:
+            raise HTTPException(status_code=404, detail=f"no {kind}/{external_id} in the WoW store")
+        entity["relations"] = wq.relations(kind, external_id)
+        return {"entity": entity}
+
+    @app.get("/wow/entity/{kind}/{external_id}/relations", response_model=dict)
+    async def wow_entity_relations(kind: str, external_id: str) -> dict:
+        """Cross-entity relations (item -> source quest/creature, ...)."""
+        wq = get_wow_query()
+        entity = wq.get_by_id(kind, external_id)
+        if entity is None:
+            raise HTTPException(status_code=404, detail=f"no {kind}/{external_id} in the WoW store")
+        return {"entity": entity, "relations": wq.relations(kind, external_id)}
+
+    @app.get("/wow/stats", response_model=dict)
+    async def wow_stats() -> dict:
+        """Row counts per kind, for operational sanity checks."""
+        wq = get_wow_query()
+        store = wq.store
+        return {"counts": store.counts(), "total": store.total()}
 
     return app
 

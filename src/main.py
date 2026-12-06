@@ -219,6 +219,37 @@ def cmd_health(args) -> int:
     return 0
 
 
+def cmd_wow_sync(args) -> int:
+    """Run one WoW structured-data sync (t_347f8adb)."""
+    from wowdata.sync import run_sync
+
+    settings = get_settings()
+    sources = ["seed", "blizzard"] if args.source == "all" else [args.source]
+    kinds = [k.strip() for k in args.kinds.split(",")] if args.kinds else None
+    report = run_sync(
+        db_path=args.db or settings.wow_db_path,
+        sources=sources,
+        fixtures_path=args.fixtures,
+        client_id=settings.bnet_client_id,
+        client_secret=settings.bnet_client_secret,
+        region=args.region or settings.bnet_region,
+        locale=settings.bnet_locale,
+        namespace=settings.bnet_namespace,
+        kinds=kinds,
+        max_pages=args.max_pages,
+        max_details=args.max_details,
+        ttl_days=args.ttl_days,
+    )
+    print(json.dumps(report, indent=2, sort_keys=True, default=str))
+    hard_fail = any(
+        s.get("failed", 0) > 0
+        and s.get("added", 0) + s.get("updated", 0) + s.get("unchanged", 0) == 0
+        for s in report["sources"].values()
+        if "skipped" not in s
+    )
+    return 2 if hard_fail else 0
+
+
 # --------------------------------------------------------------------------- #
 # CLI
 # --------------------------------------------------------------------------- #
@@ -248,6 +279,19 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_health = sub.add_parser("health", help="print backend health/stats")
     p_health.set_defaults(func=cmd_health)
+
+    p_wow = sub.add_parser("wow-sync", help="sync the WoW structured data layer")
+    p_wow.add_argument("--source", default="all", choices=["seed", "blizzard", "all"],
+                       help="source(s) to sync (default: all; blizzard skipped without creds)")
+    p_wow.add_argument("--db", default=None, help="SQLite path (default: settings.wow_db_path)")
+    p_wow.add_argument("--fixtures", default=None, help="override seed fixture JSON path")
+    p_wow.add_argument("--region", default=None, help="Blizzard region (default: settings)")
+    p_wow.add_argument("--kinds", default=None, help="comma-separated kind filter (blizzard)")
+    p_wow.add_argument("--max-pages", type=int, default=None, help="cap index pages per collection")
+    p_wow.add_argument("--max-details", type=int, default=None, help="cap detail fetches overall")
+    p_wow.add_argument("--ttl-days", type=float, default=0.0,
+                       help="skip detail fetch for rows fresh within N days (0 = always)")
+    p_wow.set_defaults(func=cmd_wow_sync)
     return parser
 
 
