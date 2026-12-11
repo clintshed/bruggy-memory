@@ -369,6 +369,29 @@ def create_app(
         store = wq.store
         return {"counts": store.counts(), "total": store.total()}
 
+    @app.get("/wow/resolve", response_model=dict)
+    async def wow_resolve(raw: str, limit: int = 5) -> dict:
+        """Name normalization: raw user string -> ranked canonical candidates.
+
+        Front-end for the bot (t_0ae74e35): feed it whatever the user typed
+        ("naxx", "Thuderfury - Area 52", "BfA") and get back confidence-
+        ordered candidates plus an ``ambiguous`` flag when several canonical
+        names are near-tied. Ambiguous results must be surfaced, not picked.
+        """
+        from wowdata.names import NameResolver
+
+        resolver = getattr(app.state, "wow_names_resolver", None)
+        if resolver is None:
+            resolver = NameResolver.from_store(get_wow_query().store)
+            app.state.wow_names_resolver = resolver
+        cands = resolver.normalize(raw, limit=max(1, min(limit, 20)))
+        return {
+            "query": raw,
+            "ambiguous": any(c.ambiguous for c in cands),
+            "count": len(cands),
+            "candidates": [c.as_dict() for c in cands],
+        }
+
     return app
 
 

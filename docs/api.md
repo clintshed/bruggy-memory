@@ -153,6 +153,7 @@ Populate with `python -m wowdata.sync` first; see
 | `GET /wow/entity/{kind}/{external_id}` | get-by-id, with relations |
 | `GET /wow/entity/{kind}/{external_id}/relations` | cross-entity relations in both directions (e.g. item → source quest / creature) |
 | `GET /wow/stats` | row counts per kind |
+| `GET /wow/resolve?raw=&limit=` | name normalization: raw user string → confidence-ordered `Candidate` list (`canonical`/`kind`/`confidence`/`match_type`/`realm`/`ambiguous`); handles aliases, typos (edit distance ≤2), realm suffixes, accents/case/whitespace; `ambiguous=true` means near-tied canonical names — surface, don't pick |
 
 ## Provenance schema
 

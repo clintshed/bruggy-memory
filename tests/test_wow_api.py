@@ -59,6 +59,39 @@ class TestWowAPI(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["entity"]["kind"], "realm")
 
+    # ---- /wow/resolve : name normalization (t_0ae74e35) ----
+    def test_resolve_alias(self):
+        r = self.client.get("/wow/resolve", params={"raw": "naxx"})
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertFalse(body["ambiguous"])
+        self.assertEqual(body["candidates"][0]["canonical"], "Naxxramas")
+        self.assertEqual(body["candidates"][0]["match_type"], "alias")
+
+    def test_resolve_typo_and_realm(self):
+        r = self.client.get(
+            "/wow/resolve", params={"raw": "Thuderfury - Area 52"}
+        )
+        body = r.json()
+        self.assertEqual(body["count"], 1)
+        top = body["candidates"][0]
+        self.assertEqual(top["canonical"], "Thunderfury, Blessed Blade of the Windseeker")
+        self.assertEqual(top["match_type"], "fuzzy")
+        self.assertEqual(top["realm"], "Area 52")
+
+    def test_resolve_ambiguous(self):
+        r = self.client.get("/wow/resolve", params={"raw": "ony"})
+        body = r.json()
+        self.assertTrue(body["ambiguous"])
+        self.assertGreaterEqual(body["count"], 2)
+
+    def test_resolve_garbage_returns_empty(self):
+        r = self.client.get("/wow/resolve", params={"raw": "!!! ??? zzz"})
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertEqual(body["candidates"], [])
+        self.assertFalse(body["ambiguous"])
+
     def test_entity_by_id(self):
         r = self.client.get("/wow/entity/item/19019")
         self.assertEqual(r.status_code, 200)

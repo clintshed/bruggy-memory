@@ -19,6 +19,8 @@ src/wowdata/
                         #   wow_sync_state, wow_error (all idempotent IF NOT EXISTS)
   store.py              # WowStore: transactional, hash-guarded upserts
   query.py              # WowQuery: lookup / get_by_id / search / relations
+  names.py              # NameResolver: raw string -> ranked canonical candidates
+  names_data.json       # alias/abbreviation table (data, not code — extend freely)
   blizzard.py           # Blizzard Game Data API client (transport-seam, OAuth,
                         #   throttling, 429/5xx backoff, pagination)
   sync.py               # sync orchestration + CLI (`python -m wowdata.sync`)
@@ -116,10 +118,41 @@ HTTP (mounted on the existing FastAPI app, `src/api_server.py`):
 | `GET /wow/entity/{kind}/{external_id}` | get-by-id + relations |
 | `GET /wow/entity/{kind}/{external_id}/relations` | relations only |
 | `GET /wow/stats` | row counts per kind |
+| `GET /wow/resolve?raw=&limit=` | name normalization → ranked candidates (see below) |
 
 `create_app(..., wow_query=...)` accepts an injected query object (tests do
 this); otherwise the store is opened lazily from `settings.wow_db_path`, so
 the app boots fine before the first sync (queries return empty/404).
+
+## Name normalization & alias resolution (t_0ae74e35)
+
+`src/wowdata/names.py` — standalone, stdlib-only (no bot/network/FastAPI
+dependency). Given a raw user string it returns confidence-ordered
+`Candidate`s for the data layer to query:
+
+```python
+from wowdata.names import NameResolver, normalize
+
+normalize("naxx")                      # -> [Candidate(Naxxramas, alias, 0.97)]
+normalize("Thuderfury - Area 52")      # typo + realm suffix -> Thunderfury… (realm="Area 52")
+normalize("ony")                       # ambiguous: Onyxia vs Onyxia's Lair, flagged
+NameResolver.from_store(store)         # data file + wow_entity/wow_alias index
+```
+
+* **Match ladder:** realm-suffix strip → exact alias → exact name → fuzzy
+  (bounded Levenshtein ≤ 2). Keys are NFKD accent-folded, case/punctuation/
+  whitespace-insensitive (`"Ahn'Qiraj"` == `"ahnqiraj"`).
+* **Ambiguity is surfaced, never silently resolved:** near-tied (gap <
+  `AMBIGUITY_GAP`) candidates across different canonical names all come back
+  with `ambiguous=True`; callers must ask the user or branch on kind.
+* **Alias table is data, not code:** `src/wowdata/names_data.json` (raids,
+  bosses, expansions — WoD/BfA/TBC…, BiS, legendaries, realms). Extend it
+  without touching `names.py`; verify new entries against warcraft.wiki.gg.
+* **Garbage-safe:** empty/None/non-string/symbol input returns `[]`, never raises.
+* Tests: `tests/test_wow_names.py` (50 cases: exact names, aliases, typos,
+  realm suffixes, mixed case, accents, whitespace, ambiguity, store
+  integration, garbage contract) + `/wow/resolve` route tests in
+  `test_wow_api.py`.
 
 ## Fixture corpus & tests
 
@@ -131,7 +164,7 @@ all entity kinds and cross-entity relations (item→quest reward, item→creatur
 drop, instance→boss, quest chains).
 
 ```bash
-.venv/bin/python -m pytest tests/            # full suite (164 tests)
+.venv/bin/python -m pytest tests/            # full suite (218 tests)
 .venv/bin/python -m pytest tests/test_wow_*.py -v   # data layer only
 ```
 
