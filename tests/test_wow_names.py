@@ -319,5 +319,26 @@ class TestModuleLevelAPI(unittest.TestCase):
         self.assertEqual(len(cands), 1)
 
 
+class TestTierSetAliases(unittest.TestCase):
+    """Tier-set shorthand ('t3', 'tier 7') is a documented alias case."""
+
+    def test_bare_tier_shorthand(self):
+        for n in range(1, 11):
+            cands = normalize(f"t{n}")
+            self.assertTrue(cands, f"t{n} resolved to nothing")
+            self.assertEqual(cands[0].canonical, f"Tier {n}")
+            self.assertEqual(cands[0].match_type, "alias")
+
+    def test_spelled_out_tier(self):
+        for n in (3, 7, 10):
+            cands = normalize(f"tier {n}")
+            self.assertTrue(cands, f"'tier {n}' resolved to nothing")
+            self.assertEqual(cands[0].canonical, f"Tier {n}")
+
+    def test_mixed_case_and_whitespace(self):
+        cands = normalize("  T7  ")
+        self.assertEqual(cands[0].canonical, "Tier 7")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
